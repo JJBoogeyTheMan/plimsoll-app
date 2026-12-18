@@ -19,6 +19,7 @@ export const PUBLIC_ROUTES = [
   "/reporter/",
   "/reporters/",
   "/settings/",
+  "/history/",
 ] as const;
 
 /** Origin used in absolute metadata URLs; override for another deployment. */
