@@ -3,6 +3,7 @@ import { scValToNative } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MAX_AGE_SECONDS,
+  DEFAULT_MIN_BPS,
   IndexerClient,
   IndexerError,
   NOTHING_OWED_BPS,
@@ -15,6 +16,7 @@ import {
   coverageStatus,
   decodeCoverage,
   decodeReport,
+  decodeWithdrawalRequest,
   formatUnits,
   matchesHash,
   parseUnits,
@@ -51,11 +53,26 @@ describe("format", () => {
   });
 
   it("classifies status", () => {
-    expect(coverageStatus(10_000, { report: 60 })).toBe("covered");
-    expect(coverageStatus(9_999, { report: 60 })).toBe("under");
+    expect(DEFAULT_MIN_BPS).toBe(10_000);
+    expect(coverageStatus(DEFAULT_MIN_BPS, { report: 60 })).toBe("covered");
+    expect(coverageStatus(DEFAULT_MIN_BPS - 1, { report: 60 })).toBe("under");
     expect(coverageStatus(10_500, { report: 40 * 86_400 })).toBe("stale");
     expect(coverageStatus(null, { report: 60 })).toBe("unknown");
     expect(coverageStatus(10_500, { report: null })).toBe("unknown");
+  });
+
+  it("classifies against a caller-chosen threshold", () => {
+    const ages = { report: 60 };
+
+    expect(coverageStatus(10_000, ages)).toBe("covered");
+    expect(coverageStatus(10_000, ages, DEFAULT_MAX_AGE_SECONDS, 10_200)).toBe("under");
+    expect(coverageStatus(10_200, ages, DEFAULT_MAX_AGE_SECONDS, 10_200)).toBe("covered");
+
+    expect(coverageStatus(10_000, ages, DEFAULT_MAX_AGE_SECONDS, 9_800)).toBe("covered");
+    expect(coverageStatus(9_799, ages, DEFAULT_MAX_AGE_SECONDS, 9_800)).toBe("under");
+
+    expect(coverageStatus(10_200, { report: 10 * 86_400 })).toBe("stale");
+    expect(coverageStatus(10_200, { report: 10 * 86_400 }, 31 * 86_400, 10_200)).toBe("covered");
   });
 
   // The demo's PUSD vault asks for a report at most 7 days old. A page that
@@ -141,6 +158,55 @@ describe("contract helpers", () => {
   });
 });
 
+describe("vault helpers", () => {
+  it("decodes a withdrawal request", () => {
+    const req = decodeWithdrawalRequest({
+      to: "GBIE3ANCRVCBWETUZXWYKRMP27LQVJHX757XXAQUT3LYHVTNFPPPXEY4",
+      amount: 50_000_000n,
+      submitted_at: 1_234_567,
+    });
+    expect(req.to).toBe("GBIE3ANCRVCBWETUZXWYKRMP27LQVJHX757XXAQUT3LYHVTNFPPPXEY4");
+    expect(req.amount).toBe(50_000_000n);
+    expect(req.submittedAt).toBe(1_234_567);
+  });
+
+  it("returns an empty array when the queue is empty", async () => {
+    const { CoveredVaultClient } = await import("../src/vault");
+    const vaultId = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4";
+
+    class StubVaultClient extends CoveredVaultClient {
+      protected override async read(): Promise<unknown> {
+        return null;
+      }
+    }
+
+    const client = new StubVaultClient(TESTNET, vaultId);
+    const queue = await client.getPendingWithdrawals(vaultId);
+    expect(queue).toEqual([]);
+  });
+
+  it("decodes a non-empty queue", async () => {
+    const { CoveredVaultClient } = await import("../src/vault");
+    const vaultId = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4";
+    const address = "GBIE3ANCRVCBWETUZXWYKRMP27LQVJHX757XXAQUT3LYHVTNFPPPXEY4";
+
+    class StubVaultClient extends CoveredVaultClient {
+      protected override async read(): Promise<unknown> {
+        return [
+          { to: address, amount: 50_000_000n, submitted_at: 100 },
+          { to: address, amount: 25_000_000n, submitted_at: 200 },
+        ];
+      }
+    }
+
+    const client = new StubVaultClient(TESTNET, vaultId);
+    const queue = await client.getPendingWithdrawals(vaultId);
+    expect(queue).toHaveLength(2);
+    expect(queue[0]).toEqual({ to: address, amount: 50_000_000n, submittedAt: 100 });
+    expect(queue[1]).toEqual({ to: address, amount: 25_000_000n, submittedAt: 200 });
+  });
+});
+
 describe("verify", () => {
   it("hashes like sha256sum", async () => {
     const body = new TextEncoder().encode("abc");
@@ -201,6 +267,9 @@ describe.skipIf(!process.env.PLIMSOLL_LIVE)(
       expect(cov!.bps).toBeGreaterThan(0);
       const report = await live(ctx, () => client.getReport(pusd, Tier.IssuerSigned));
       expect(report?.reporter).toBe(TESTNET.assets.PUSD!.issuer);
+    });
+
+    it("passes the PUSD is_covered smoke check", async (ctx) => {
       const covered = await live(ctx, () =>
         client.isCovered(pusd, 0, 10 * 365 * 86_400, Tier.Transcribed),
       );

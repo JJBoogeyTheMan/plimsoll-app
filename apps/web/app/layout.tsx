@@ -1,15 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Footer, Header } from "@/components/SiteChrome";
+import { SiteFrame } from "@/components/SiteFrame";
 import { config } from "@/lib/config";
 import { buildCsp } from "@/lib/csp";
 import { MAINNET_HORIZON } from "@/lib/mainnet";
+import { siteMetadata } from "@/lib/metadata";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: "Plimsoll — is it backed?", template: "%s · Plimsoll" },
-  description:
-    "Reserve coverage for Stellar-issued assets: circulating supply from the ledger, signed reserve reports on-chain, and an is_covered() check any contract can call.",
-};
+export const metadata: Metadata = siteMetadata();
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -35,14 +33,13 @@ const csp =
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head>{csp ? <meta httpEquiv="Content-Security-Policy" content={csp} /> : null}</head>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {csp ? <meta httpEquiv="Content-Security-Policy" content={csp} /> : null}
+      </head>
       <body>
-        <Header />
-        <main>
-          <div className="wrap">{children}</div>
-        </main>
-        <Footer />
+        <SiteFrame>{children}</SiteFrame>
       </body>
     </html>
   );
