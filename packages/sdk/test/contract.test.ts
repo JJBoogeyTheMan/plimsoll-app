@@ -49,7 +49,6 @@ const simError = (error: string): Sim =>
 
 const scvVec = (items: xdr.ScVal[]) => xdr.ScVal.scvVec(items);
 
-
 const sent = (status: rpc.Api.SendTransactionStatus): rpc.Api.SendTransactionResponse => ({
   status,
   hash: "ab".repeat(32),
@@ -592,7 +591,15 @@ describe("getReporterContributionPct", () => {
       .mockResolvedValue(
         simSuccess(
           nativeToScVal(
-            { bps: 10_000, supply: 10n, reserves: 7n, tier: 2, supply_ledger: 5, supply_timestamp: 6n, report_as_of: 7n },
+            {
+              bps: 10_000,
+              supply: 10n,
+              reserves: 7n,
+              tier: 2,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
             {
               type: {
                 bps: ["symbol", "u32"],
@@ -627,7 +634,15 @@ describe("getReporterContributionPct", () => {
       .mockResolvedValueOnce(
         simSuccess(
           nativeToScVal(
-            { bps: 10_000, supply: 9n, reserves: 9n, tier: 2, supply_ledger: 5, supply_timestamp: 6n, report_as_of: 7n },
+            {
+              bps: 10_000,
+              supply: 9n,
+              reserves: 9n,
+              tier: 2,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
             {
               type: {
                 bps: ["symbol", "u32"],
@@ -646,7 +661,15 @@ describe("getReporterContributionPct", () => {
       .mockResolvedValue(
         simSuccess(
           nativeToScVal(
-            { bps: 10_000, supply: 9n, reserves: 9n, tier: 1, supply_ledger: 5, supply_timestamp: 6n, report_as_of: 7n },
+            {
+              bps: 10_000,
+              supply: 9n,
+              reserves: 9n,
+              tier: 1,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
             {
               type: {
                 bps: ["symbol", "u32"],
@@ -689,7 +712,15 @@ describe("getReporterContributionPct", () => {
       .mockResolvedValue(
         simSuccess(
           nativeToScVal(
-            { bps: 0, supply: 10n, reserves: 0n, tier: 1, supply_ledger: 5, supply_timestamp: 6n, report_as_of: 7n },
+            {
+              bps: 0,
+              supply: 10n,
+              reserves: 0n,
+              tier: 1,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
             {
               type: {
                 bps: ["symbol", "u32"],
@@ -715,15 +746,22 @@ describe("getReporterContributionPct", () => {
 
     vi.spyOn(client.server, "simulateTransaction")
       .mockResolvedValueOnce(
-        simSuccess(scvVec([
-          reportScValWith(reporter, 1, 4n),
-          reportScValWith(otherReporter, 3, 12n),
-        ])),
+        simSuccess(
+          scvVec([reportScValWith(reporter, 1, 4n), reportScValWith(otherReporter, 3, 12n)]),
+        ),
       )
       .mockResolvedValue(
         simSuccess(
           nativeToScVal(
-            { bps: 10_000, supply: 4n, reserves: 4n, tier: 1, supply_ledger: 5, supply_timestamp: 6n, report_as_of: 7n },
+            {
+              bps: 10_000,
+              supply: 4n,
+              reserves: 4n,
+              tier: 1,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
             {
               type: {
                 bps: ["symbol", "u32"],
